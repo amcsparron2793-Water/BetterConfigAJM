@@ -29,6 +29,20 @@ class BetterConfigAJM(configparser.ConfigParser):
         self.config_dir = config_dir
         self.config_location = join(config_dir, config_filename).replace('\\', '/')
 
+        if issubclass(self.__class__, BetterConfigAJM):
+            if config_list_dict:
+                self.config_list_dict = config_list_dict  # kwargs['config_list_dict']
+            elif hasattr(self, 'default_config'):
+                self.config_list_dict = self.default_config
+            else:
+                try:
+                    raise AttributeError("No default_config defined in subclass to fall back on. "
+                                         "Please define a default_config listdict instance attr"
+                                         "or pass a config_list_dict in as a param")
+                except AttributeError as e:
+                    self._logger.error(e, exc_info=True)
+                    raise e
+
     def _read_config(self):
         if isfile(self.config_location):
             try:
