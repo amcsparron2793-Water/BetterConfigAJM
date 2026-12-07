@@ -17,7 +17,7 @@ from logging import Logger
 
 
 class BetterConfigAJM(configparser.ConfigParser):
-    def __init__(self, config_filename, config_dir, config_list_dict: List[dict] = None, logger: Logger = None):
+    def __init__(self, config_filename, config_dir, config_list_dict: List[dict] = None, logger: Logger = None, **kwargs):
         super().__init__()
         if logger:
             self._logger = logger
