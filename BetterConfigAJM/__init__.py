@@ -25,4 +25,4 @@ except FileNotFoundError as e:
     #OUTPUT_FILES_DIR = MISC_PROJECT_DIR / "output_files"
 
 
-from BetterConfigAJM.BetterConfigAJM import BetterConfigAJM
+from BetterConfigAJM.better_config_ajm import BetterConfigAJM
