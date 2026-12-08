@@ -31,6 +31,9 @@ class DefaultConfigValues:
         if type(self) is DefaultConfigValues:
             raise TypeError(f"{self.__class__.__name__} cannot be instantiated directly")
 
+        self._get_default_by_config_category()
+        self._set_defaults()
+
     @classmethod
     def _get_default_by_config_category(cls) -> dict:
         """
@@ -48,24 +51,25 @@ class DefaultConfigValues:
             cls.DEFAULT_BY_CONFIG_CAT = {}
         return cls.DEFAULT_BY_CONFIG_CAT
 
+    @classmethod
+    def _set_defaults(cls):
+        for cat_key, cat_values in cls.DEFAULT_BY_CONFIG_CAT.items():
+            for key, value in cat_values.items():
+                setattr(cls, key, value)
+                # print(f"set attr {key} to {getattr(cls, key)}")
+
 
 class BetterConfigAJM(configparser.ConfigParser, DefaultConfigValues):
     def __init__(self, config_filename: Optional[str] = None,
-                 config_dir: Optional[Union[str, Path]] = None, logger=None, **kwargs):
+                 config_dir: Optional[Union[str, Path]] = None, **kwargs):
         self._config_dir = None
         self._config_filename = None
-        if logger:
-            self._logger = logger
-        else:
-            self._logger = Logger("DUMMY_LOGGER")
+        self._logger = kwargs.get('logger', Logger('DUMMY_LOGGER'))
 
         super().__init__()
 
         kwargs.setdefault('interpolation', self.__class__.INTERPOLATION_DEFAULT)
         self._interpolation = kwargs['interpolation']
-
-        self._get_default_by_config_category()
-        self._set_defaults()
 
         self.config_filename = config_filename or self.__class__.DEFAULT_CONFIG_FILENAME
         self.config_dir = config_dir or self.__class__.DEFAULT_CONFIG_DIR
@@ -102,13 +106,6 @@ class BetterConfigAJM(configparser.ConfigParser, DefaultConfigValues):
     @property
     def config_location(self):
         return Path(self.config_dir, self.config_filename).resolve()
-
-    @classmethod
-    def _set_defaults(cls):
-        for cat_key, cat_values in cls.DEFAULT_BY_CONFIG_CAT.items():
-            for key, value in cat_values.items():
-                setattr(cls, key, value)
-                # print(f"set attr {key} to {getattr(cls, key)}")
 
     @staticmethod
     def _rekey_dict(key_str_to_remove: str, dict_to_rekey: dict,
