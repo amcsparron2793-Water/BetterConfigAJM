@@ -27,7 +27,7 @@ class BetterConfigAJM(configparser.ConfigParser):
         self.config_list_dict = config_list_dict
         self.config_filename = config_filename
         self.config_dir = config_dir
-        self.config_location = join(config_dir, config_filename).replace('\\', '/')
+        self.config_location = join(self.config_dir, self.config_filename).replace('\\', '/')
 
     def _read_config(self):
         if isfile(self.config_location):
