@@ -44,13 +44,21 @@ class DefaultConfigValues:
         :return: The newly initialized empty default mapping for configuration
             categories.
         """
-        cls.DEFAULT_BY_CONFIG_CAT = {}
+        if not cls.DEFAULT_BY_CONFIG_CAT:
+            cls.DEFAULT_BY_CONFIG_CAT = {}
         return cls.DEFAULT_BY_CONFIG_CAT
 
 
 class BetterConfigAJM(configparser.ConfigParser, DefaultConfigValues):
     def __init__(self, config_filename: Optional[str] = None,
                  config_dir: Optional[Union[str, Path]] = None, logger=None, **kwargs):
+        self._config_dir = None
+        self._config_filename = None
+        if logger:
+            self._logger = logger
+        else:
+            self._logger = Logger("DUMMY_LOGGER")
+
         super().__init__()
 
         kwargs.setdefault('interpolation', self.__class__.INTERPOLATION_DEFAULT)
@@ -58,21 +66,42 @@ class BetterConfigAJM(configparser.ConfigParser, DefaultConfigValues):
 
         self._get_default_by_config_category()
         self._set_defaults()
+
         self.config_filename = config_filename or self.__class__.DEFAULT_CONFIG_FILENAME
         self.config_dir = config_dir or self.__class__.DEFAULT_CONFIG_DIR
-        self.config_dir: Path = Path(self.config_dir)
 
-        if logger:
-            self._logger = logger
-        else:
-            self._logger = Logger("DUMMY_LOGGER")
-
-        self.default_config = [
-            self._get_config_sections()
-        ]
+        self.default_config = self._get_config_sections()
 
         self.config_list_dict = kwargs.get('config_list_dict', self.default_config)
-        self.config_location = Path(self.config_dir, self.config_filename).resolve()
+
+    @property
+    def config_dir(self):
+        return self._config_dir
+
+    @config_dir.setter
+    def config_dir(self, value: Union[Path, str]):
+        if isinstance(value, str):
+            value = Path(value)
+        if value.is_dir():
+            self._config_dir = value
+            self._logger.debug(f"config directory ({self._config_dir}) found")
+        else:
+            self._config_dir = value
+            # noinspection unresolved-references
+            self.config_dir.mkdir()
+            self._logger.debug(f"config directory ({self.config_dir}) created")
+
+    @property
+    def config_filename(self):
+        return self._config_filename
+
+    @config_filename.setter
+    def config_filename(self, value):
+        self._config_filename = value
+
+    @property
+    def config_location(self):
+        return Path(self.config_dir, self.config_filename).resolve()
 
     @classmethod
     def _set_defaults(cls):
@@ -115,9 +144,7 @@ class BetterConfigAJM(configparser.ConfigParser, DefaultConfigValues):
     def _get_config_sections(cls) -> dict:
         return {
             **cls._get_default_config_section(master_dict=cls.DEFAULT_BY_CONFIG_CAT,
-                                              key_str_to_remove=cls.STR_DEFAULT_AS_PREFIX,
-                                              section_restrictions=lambda k: not k.endswith("_COLUMNS")
-                                              ),
+                                              key_str_to_remove=cls.STR_DEFAULT_AS_PREFIX),
         }
 
     def _config_get_set(self, section: str, option: str) -> set[str]:
@@ -150,35 +177,43 @@ class BetterConfigAJM(configparser.ConfigParser, DefaultConfigValues):
             return location
 
         # noinspection unresolved-references
-        if self.config_dir.is_dir():
-            self._logger.debug(f"config directory ({self.config_dir}) found")
-            pass
-        else:
-            # noinspection unresolved-references
-            self.config_dir.mkdir()
-            self._logger.debug(f"config directory ({self.config_dir}) created")
+
 
         if not self.config_location.is_file():
-            try:
-                self['DEFAULT'] = self.config_list_dict[0]['DEFAULT']
-            except KeyError:
-                try:
-                    raise KeyError("DEFAULT key must always be first in the config_list_dict")
-                except KeyError as e:
-                    self._logger.error(e, exc_info=True)
-                    raise e
-                except AttributeError as e:
-                    self._logger.error(e, exc_info=True)
-                    raise e
-
-            for i in self.config_list_dict:
-                for key, value in i.items():
-                    if key != 'DEFAULT':
-                        self[key] = value
+            self._set_all_config_sections()
             # then write the config to a file
             _file_io(self.config_location)
         else:
             self._logger.info(f"config file \'{self.config_location}\' detected")
+
+    def _set_config_default_section(self):
+        try:
+            if isinstance(self.config_list_dict, list):
+                self['DEFAULT'] = self.config_list_dict[0]['DEFAULT']
+            else:
+                self['DEFAULT'] = self.config_list_dict['DEFAULT']
+        except KeyError:
+            try:
+                raise KeyError("DEFAULT key must always be first in the config_list_dict")
+            except (KeyError, AttributeError) as e:
+                self._logger.error(e, exc_info=True)
+                raise e
+
+    def _set_config_non_default_section(self, config_dict: dict):
+        for key, value in config_dict.items():
+            if key != 'DEFAULT':
+                self[key] = value
+
+    def _set_all_non_default_sections(self):
+        if isinstance(self.config_list_dict, list):
+            for i in self.config_list_dict:
+                self._set_config_non_default_section(i)
+        else:
+            self._set_config_non_default_section(self.config_list_dict)
+
+    def _set_all_config_sections(self):
+        self._set_config_default_section()
+        self._set_all_non_default_sections()
 
     def GetConfig(self):
         """
@@ -205,12 +240,14 @@ class BetterConfigAJM(configparser.ConfigParser, DefaultConfigValues):
         else:
             raise AttributeError("GetConfig requires either "
                                  "a valid config location, "
-                                 "or a list_dict of configuration params")
+                                 "or a list/dict of configuration params")
         return self
 
 
 if __name__ == '__main__':
-    config = BetterConfigAJM(config_list_dict=[{"DEFAULT": {'key': 'value'}}])
+    # config_list_dict = [{"DEFAULT": {'key': 'value'}}]
+    BetterConfigAJM.DEFAULT_BY_CONFIG_CAT = {'DEFAULT': {'key': 'value'}}
+    config = BetterConfigAJM()
     config.GetConfig()
     k = config.get('DEFAULT', 'key')
     print(k)
