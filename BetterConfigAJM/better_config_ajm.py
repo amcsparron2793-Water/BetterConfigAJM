@@ -12,11 +12,42 @@ from typing import ClassVar, Optional, Union, Callable
 # TYPE_CHECKING is always false at runtime (why remains a mystery?),
 # so if TYPE_CHECKING import XXXX won't actually be imported. Having the Logger type hint below
 # in single quotes allows type hinting without importing. This is also good for preventing circular imports
-from logging import Logger
+from logging import Logger, getLogger, basicConfig
 from BetterConfigAJM import MISC_PROJECT_DIR, PROJECT_ROOT
 
 
 class DefaultConfigValues:
+    """
+    Provides shared default configuration values for configuration-related classes.
+
+    This class defines the public default paths, naming conventions, interpolation
+    strategy, and category-based default registry used by subclasses that manage
+    configuration data. It is intended to act as a base holder for default values
+    and prevents direct instantiation so that concrete subclasses can initialize and
+    apply configuration defaults in a controlled manner.
+
+    :cvar DEFAULT_SOURCE_DIR: Default directory containing source files used by the
+        configuration system.
+    :type DEFAULT_SOURCE_DIR: pathlib.Path
+    :cvar DEFAULT_CONFIG_FILENAME: Default configuration file name.
+    :type DEFAULT_CONFIG_FILENAME: str
+    :cvar DEFAULT_CONFIG_DIR: Default directory where configuration files are
+        stored.
+    :type DEFAULT_CONFIG_DIR: pathlib.Path
+    :cvar STR_DEFAULT_AS_PREFIX: Prefix used to identify values represented as
+        defaults.
+    :type STR_DEFAULT_AS_PREFIX: str
+    :cvar STR_DEFAULT_AS_SUFFIX: Suffix used to identify values represented as
+        defaults.
+    :type STR_DEFAULT_AS_SUFFIX: str
+    :cvar DEFAULT_BY_CONFIG_CAT: Mapping of configuration categories to their
+        default values.
+    :cvar INTERPOLATION_DEFAULT: Default interpolation strategy used when reading
+        configuration values.
+
+    :raises TypeError: Raised when attempting to instantiate this base class
+        directly.
+    """
     DEFAULT_SOURCE_DIR = Path(MISC_PROJECT_DIR / 'source_files')
     DEFAULT_CONFIG_FILENAME = "config.ini"
     DEFAULT_CONFIG_DIR = Path(PROJECT_ROOT, "cfg")
@@ -60,11 +91,32 @@ class DefaultConfigValues:
 
 
 class BetterConfigAJM(configparser.ConfigParser, DefaultConfigValues):
+    """
+    Manage configuration defaults, file creation, and file loading for an INI
+    configuration source.
+
+    Provides a configuration parser that can derive default sections from class
+    defaults, create a configuration directory when needed, write missing
+    configuration files, and read existing configuration files into the parser
+    instance. The instance stores the generated default configuration data and the
+    configuration mapping used when creating a file.
+
+    :param config_filename: Name of the configuration file to read or create.
+    :param config_dir: Directory containing the configuration file.
+    :param kwargs: Additional configuration options used during initialization.
+    :ivar default_config: Default configuration sections derived from the class
+        defaults.
+    :type default_config: dict
+    :ivar config_list_dict: Configuration data used to populate the parser when a
+        configuration file is created.
+    :type config_list_dict: dict | list[dict]
+    """
     def __init__(self, config_filename: Optional[str] = None,
                  config_dir: Optional[Union[str, Path]] = None, **kwargs):
         self._config_dir = None
         self._config_filename = None
-        self._logger = kwargs.get('logger', Logger('DUMMY_LOGGER'))
+        self._logger = kwargs.get('logger', getLogger('logger'))
+        # basicConfig(level='DEBUG', filename=Path(MISC_PROJECT_DIR, 'better_config_ajm.log'))
 
         super().__init__()
 
@@ -173,8 +225,8 @@ class BetterConfigAJM(configparser.ConfigParser, DefaultConfigValues):
             self._logger.info(f'Config written to {location}.')
             return location
 
-        # noinspection unresolved-references
-
+        if not self.config_location.suffix:
+            raise TypeError("config_location must be a Path object with a valid file extension")
 
         if not self.config_location.is_file():
             self._set_all_config_sections()
