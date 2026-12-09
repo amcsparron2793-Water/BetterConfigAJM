@@ -62,8 +62,10 @@ class DefaultConfigValues:
         if type(self) is DefaultConfigValues:
             raise TypeError(f"{self.__class__.__name__} cannot be instantiated directly")
 
-        self._get_default_by_config_category()
-        self._set_defaults()
+    def __init_subclass__(cls) -> None:
+        cls._get_default_by_config_category()
+        cls._set_defaults()
+        super().__init_subclass__()
 
     @classmethod
     def _get_default_by_config_category(cls) -> dict:
