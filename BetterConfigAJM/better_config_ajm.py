@@ -55,7 +55,7 @@ class DefaultConfigValues:
     STR_DEFAULT_AS_PREFIX = "DEFAULT_"
     STR_DEFAULT_AS_SUFFIX = "_DEFAULT"
 
-    DEFAULT_BY_CONFIG_CAT: ClassVar[dict]
+    DEFAULT_BY_CONFIG_CAT: ClassVar[dict] = {}
     INTERPOLATION_DEFAULT: ClassVar[configparser.Interpolation] = configparser.BasicInterpolation()
 
     def __init__(self):
